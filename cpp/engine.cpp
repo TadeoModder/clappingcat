@@ -8,7 +8,7 @@ const int VAL[7]={0,100,320,335,500,950,0}, MATE=30000;
 const int OFF[7][8]={{0},{0},{-33,-31,-18,-14,14,18,31,33},{-17,-15,15,17},{-16,-1,1,16},{-17,-16,-15,-1,1,15,16,17},{-17,-16,-15,-1,1,15,16,17}}, ND[7]={0,0,8,4,4,8,8};
 int b[128], side, castle, ep, half, king[2], sp; u64 hsh, Z[13][128], Zs, Zc[16], Ze[128];
 struct Undo{int m,cap,castle,ep,half;u64 h;} st[2048];
-struct TTE{u64 k;int m;short v;signed char d,f;} tt[1<<20];
+struct TTE{u64 k;int m;short v;signed char d,f;} tt[1<<22];
 int killer[128], hist[128*128]; long nodes; double limit; bool stop; int rootBest, depthDone;
 inline int ab_(int x){return x<0?-x:x;}
 inline int who(int c){return c>0?0:1;}
@@ -84,7 +84,7 @@ int quiet(int a,int beta,int ply){nodes++;int e=eval();if(e>=beta||ply>100)retur
 int search(int d,int a,int beta,int ply,bool canNull){
   if((++nodes&4095)==0&&depthDone&&now()>limit)stop=true;if(stop)return 0;
   if(ply&&drawn())return 0;bool chk=inCheck();if(chk&&ply<60)d++;if(d<=0||ply>100)return quiet(a,beta,ply);
-  TTE&h=tt[hsh&((1<<20)-1)];int hm=0;
+  TTE&h=tt[hsh&((1<<22)-1)];int hm=0;
   if(h.k==hsh){hm=h.m;int v=h.v;if(v>MATE-200)v-=ply;if(v<200-MATE)v+=ply;
     if(ply&&h.d>=d&&(h.f==0||(h.f>0&&v>=beta)||(h.f<0&&v<=a)))return v;}
   if(!hm&&d>6&&ply)d--;
@@ -97,7 +97,7 @@ int search(int d,int a,int beta,int ply,bool canNull){
   for(int i=0;i<n;i++){int m=pick(l,sc,n,i),f=m&127,t=m>>7&127;bool q=!b[t]&&!(m>>17);
     if(!make(m))continue;legal++;int v;
     if(legal==1)v=-search(d-1,-beta,-a,ply+1,true);
-    else{int red=0;if(d>2&&legal>3&&q&&!chk){red=1+(legal>10)+(d>7&&legal>18);if(red>d-2)red=d-2;}
+    else{int red=0;if(d>2&&legal>3&&q&&!chk){int ld=31-__builtin_clz(d),ln=31-__builtin_clz(legal);red=1+ld*ln/5;if(red>d-2)red=d-2;}
       v=-search(d-1-red,-a-1,-a,ply+1,true);if(v>a&&(red||v<beta))v=-search(d-1,-beta,-a,ply+1,true);}
     unmake();if(stop)return 0;
     if(v>top){top=v;best=m;if(!ply)rootBest=m;}if(v>a)a=v;
@@ -111,8 +111,8 @@ extern "C" {
 void new_game(){init();reset();}
 int play(int f,int t,int pr){int l[256],n=gen(l,false);for(int i=0;i<n;i++)if((l[i]&127)==f&&(l[i]>>7&127)==t&&(l[i]>>17)==pr)return make(l[i]);return 0;}
 int think(int ms){double s=now();limit=s+ms;stop=false;depthDone=0;rootBest=0;nodes=0;int best=0;for(int&x:hist)x/=8;
-  int v=0;for(int d=1;d<=20;d++){int w=d>4?35:MATE,lo=v-w<-MATE?-MATE:v-w,hi=v+w>MATE?MATE:v+w;
-    for(;;){int r=search(d,lo,hi,0,false);if(stop||(r>lo&&r<hi)){v=r;break;}w*=4;if(r<=lo)lo=r-w<-MATE?-MATE:r-w;else hi=r+w>MATE?MATE:r+w;}if(stop)break;best=rootBest;depthDone=d;lastScore=v;if(ab_(v)>MATE-200||(ms>=20000?(d>=16&&now()>s+ms/8):now()>s+ms*.5))break;}
+  int v=0;for(int d=1;d<=100;d++){int w=d>4?35:MATE,lo=v-w<-MATE?-MATE:v-w,hi=v+w>MATE?MATE:v+w;
+    for(;;){int r=search(d,lo,hi,0,false);if(stop||(r>lo&&r<hi)){v=r;break;}w*=4;if(r<=lo)lo=r-w<-MATE?-MATE:r-w;else hi=r+w>MATE?MATE:r+w;}if(stop)break;best=rootBest;depthDone=d;lastScore=v;if(ab_(v)>MATE-200||(ms>=20000?(d>=20&&now()>s+ms/8):now()>s+ms*.5))break;}
   return best?pack(best):-1;}
 int depth(){return depthDone;}
 int score(){return lastScore;}
