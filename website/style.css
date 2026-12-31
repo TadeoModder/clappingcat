@@ -27,3 +27,4 @@ h1{background:linear-gradient(#ffe066,#ff6a00,#c40000);-webkit-background-clip:t
 @keyframes embers{from{transform:translateY(170px)}to{transform:translateY(-170px)}}
 @keyframes fire{from{box-shadow:0 0 18px #ff3c00}to{box-shadow:0 0 55px #ff9d00,0 0 90px #c40000}}
 @media (prefers-reduced-motion:reduce){*,body::before,body::after{animation:none!important}}
+#board img{width:92%;height:92%;pointer-events:none}
