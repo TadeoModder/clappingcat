@@ -1,0 +1,52 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><link rel="icon" href="logo.png"><title>Jugar contra ClappingCat</title>
+<main><div id="top"><a href="index.html"><img class="logo mini" src="logo.png" alt="Inicio"></a> <b id="status"></b></div>
+<p>v21.04 · New Year Update 2026 🎆</p><div id="badge"></div><p id="taunt" role="status"></p><div id="board"></div>
+<b>🔥 Modo Infierno</b><br>
+<button id="white">Nueva: blancas</button><button id="black">Nueva: negras</button><p id="open"></p><p id="moves"></p><details><summary>📚 Mis partidas</summary><p id="score"></p><p id="history"></p></details></main>
+<script src="engine.js"></script><script src="local/openings.js"></script><script src="db/db.js"></script><script src="local/ws.js"></script><script>
+const $=id=>document.getElementById(id),G=['','♟','♞','♝','♜','♛','♚'],name=s=>'abcdefgh'[s&7]+(8-(s>>4))
+let g,me,sel=null,log=[],busy=false,worker=null,over=false
+let saved=false
+async function scores(){try{const a=await GameDB.all(),n=r=>a.filter(m=>m.result===r).length
+  $('score').textContent=`Ganadas ${n('ganada')} · Perdidas ${n('perdida')} · Tablas ${n('tablas')}`
+  $('history').textContent=a.slice(-10).reverse().map(m=>`${new Date(m.date).toLocaleDateString('es')} ${m.result} (${m.color}) ${m.opening}`).join(' | ')}catch{$('score').textContent='No se pudo abrir la base de datos'}}
+function record(legal){const played=log.map(m=>name(m.f)+name(m.t)).join(' ')
+  const opening=OPENINGS.filter(o=>(played+' ').startsWith(o[1]+' ')).sort((a,b)=>b[1].length-a[1].length)[0]?.[0]??''
+  $('open').textContent=opening&&'📖 '+opening
+  if(saved||!log.length||(legal.length&&!g.draw()))return
+  saved=true;const result=!legal.length&&g.check()?(g.side===me?'perdida':'ganada'):'tablas'
+  GameDB.add({date:Date.now(),result,color:me>0?'blancas':'negras',opening,moves:played}).then(scores).catch(()=>{})}
+let last=0
+const pick=a=>a[Math.random()*a.length|0]
+const LINES={book:['De memoria. Ni me he despeinado.','Teoría básica. ¿La conocías, humano?'],
+  mate:['Ya vi tu final. No te va a gustar.','Mate en camino. Puedes ir recogiendo las piezas.'],
+  blunder:['¿ESA era tu jugada? Gracias por el regalo.','Qué desastre tan bonito. 👏','Mi arenero tiene mejores ideas.'],
+  good:['Hmm. Hasta un ratón acierta a veces.','Nada mal… para ti.'],
+  win:['Voy ganando. Tú ya lo sabes.','Aplaudo por adelantado. 👏'],
+  lose:['Disfrútalo mientras dure.','Los gatos tenemos siete vidas. Sigue temblando.'],
+  even:['Aburrido. Sorpréndeme.','¿Eso es todo lo que calculaste?','Te observo. 🐈‍⬛']}
+function taunt(r){let k='book'
+  if(!r.book){const s=r.score??0,d=s-last;last=s;k=s>29000?'mate':d>150?'blunder':d<-150?'good':s>150?'win':s<-150?'lose':'even'}
+  $('taunt').textContent='🐾 “'+pick(LINES[k])+'”'}
+function start(c){last=0;$('taunt').textContent='';saved=false;worker?.close();worker=null;g=new Game();me=c;sel=null;log=[];busy=false;$('badge').textContent='';draw();turn()}
+function draw(){const legal=g.legal(),last=log[log.length-1];$('board').innerHTML=''
+  for(let i=0;i<64;i++){const v=me>0?i:63-i,s=(v>>3)*16+(v&7),p=g.b[s],d=document.createElement('div')
+    d.className=((v>>3)+v&1?'d':'l')+(p?(p>0?' w':' b'):'')+(sel===s?' sel':'')+(last&&(last.f===s||last.t===s)?' last':'')+(legal.some(m=>m.f===sel&&m.t===s)?' dot':'')
+    d.textContent=p?G[Math.abs(p)]+'\uFE0E':'';d.onclick=()=>click(s,legal);$('board').append(d)}
+  over=!legal.length||g.draw()
+  record(legal)
+  $('status').textContent=!legal.length?(g.check()?(g.side===me?'Jaque mate. ClappingCat aplaude 👏':'¡Ganaste! 🏆'):'Tablas por ahogado'):g.draw()?'Tablas':g.side===me?(g.check()?'¡Jaque! Te toca':'Te toca'):'ClappingCat está pensando…'
+  $('moves').textContent=log.map(m=>name(m.f)+name(m.t)).join(' ');$('top').className=busy?'think':''}
+function click(s,legal){if(busy||over||g.side!==me)return
+  let opts=legal.filter(m=>m.f===sel&&m.t===s)
+  if(!opts.length){sel=g.b[s]*me>0?s:null;return draw()}
+  let m=opts[0];if(opts.length>1){const q=prompt('Coronar: d=dama, t=torre, a=alfil, c=caballo','d');m=opts.find(o=>o.pr===({t:4,a:3,c:2}[q]||5))}
+  g.make(m);log.push(m);sel=null;$('badge').textContent='';turn()}
+function turn(){busy=g.side!==me&&g.legal().length>0&&!g.draw();draw();if(!busy)return
+  try{worker=worker||new LocalWS()}catch{$('status').textContent='Abre la página desde un servidor web (GitHub Pages)';return}
+  worker.onmessage=e=>{const r=JSON.parse(e.data);taunt(r);g.make(r.move);log.push(r.move);busy=false
+    $('badge').textContent=(r.sacrifice?'!! ¡Sacrificio! 👏 ':'')+(r.book?'📖 Apertura':'Profundidad '+r.depth+(r.cpp?' · C++':''));draw()}
+  worker.send(JSON.stringify({moves:log,ms:45000}))}
+$('white').onclick=()=>start(1);$('black').onclick=()=>start(-1)
+scores();start(1)
+</script></html>
