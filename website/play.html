@@ -1,8 +1,8 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><link rel="icon" type="image/x-icon" href="./website/favicon.ico"><meta property="og:description" content="A free and strong engine created by TadeoModder. "><title>Jugar contra ClappingCat</title>
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css"><link rel="stylesheet" href="style.css"><link rel="icon" href="logo.png"><title>Jugar contra ClappingCat</title>
 <main><div id="top"><a href="index.html"><img class="logo mini" src="logo.png" alt="Inicio"></a> <b id="status"></b></div>
-<p>v21.04 · New Year Update 2026 🎆</p><div id="badge"></div><p id="taunt" role="status"></p><div id="board"></div>
+<p>v21.05 · New Year Update 2.0 🎆</p><div id="badge"></div><p id="taunt" role="status"></p><div id="board"></div>
 <b>🔥 Modo Infierno</b><br>
-<button id="white">Nueva: blancas</button><button id="black">Nueva: negras</button><p id="open"></p><p id="moves"></p><details><summary>📚 Mis partidas</summary><p id="score"></p><p id="history"></p></details></main>
+<button id="white">Nueva: blancas</button><button id="black">Nueva: negras</button><p id="open"></p><p id="moves"></p><details><summary>📚 Mis partidas</summary><p id="score"></p><p id="history"></p></details><p><small>Piezas: Colin M.L. Burnett (CC BY-SA 3.0).</small></p></main>
 <script src="engine.js"></script><script src="local/openings.js"></script><script src="db/db.js"></script><script src="local/ws.js"></script><script>
 const $=id=>document.getElementById(id),G=['','♟','♞','♝','♜','♛','♚'],name=s=>'abcdefgh'[s&7]+(8-(s>>4))
 let g,me,sel=null,log=[],busy=false,worker=null,over=false
@@ -32,7 +32,9 @@ function start(c){last=0;$('taunt').textContent='';saved=false;worker?.close();w
 function draw(){const legal=g.legal(),last=log[log.length-1];$('board').innerHTML=''
   for(let i=0;i<64;i++){const v=me>0?i:63-i,s=(v>>3)*16+(v&7),p=g.b[s],d=document.createElement('div')
     d.className=((v>>3)+v&1?'d':'l')+(p?(p>0?' w':' b'):'')+(sel===s?' sel':'')+(last&&(last.f===s||last.t===s)?' last':'')+(legal.some(m=>m.f===sel&&m.t===s)?' dot':'')
-    d.textContent=p?G[Math.abs(p)]+'\uFE0E':'';d.onclick=()=>click(s,legal);$('board').append(d)}
+    if(p){const im=document.createElement('img'),txt=G[Math.abs(p)]+'\uFE0E'
+      im.src=`https://chessboardjs.com/img/chesspieces/wikipedia/${p>0?'w':'b'}${'PNBRQK'[Math.abs(p)-1]}.png`;im.alt=(p>0?'blanca ':'negra ')+txt
+      im.onerror=()=>{im.remove();d.textContent=txt};d.append(im)}d.onclick=()=>click(s,legal);$('board').append(d)}
   over=!legal.length||g.draw()
   record(legal)
   $('status').textContent=!legal.length?(g.check()?(g.side===me?'Jaque mate. ClappingCat aplaude 👏':'¡Ganaste! 🏆'):'Tablas por ahogado'):g.draw()?'Tablas':g.side===me?(g.check()?'¡Jaque! Te toca':'Te toca'):'ClappingCat está pensando…'
@@ -46,7 +48,7 @@ function turn(){busy=g.side!==me&&g.legal().length>0&&!g.draw();draw();if(!busy)
   try{worker=worker||new LocalWS()}catch{$('status').textContent='Abre la página desde un servidor web (GitHub Pages)';return}
   worker.onmessage=e=>{const r=JSON.parse(e.data);taunt(r);g.make(r.move);log.push(r.move);busy=false
     $('badge').textContent=(r.sacrifice?'!! ¡Sacrificio! 👏 ':'')+(r.book?'📖 Apertura':'Profundidad '+r.depth+(r.cpp?' · C++':''));draw()}
-  worker.send(JSON.stringify({moves:log,ms:45000}))}
+  worker.send(JSON.stringify({moves:log,ms:60000}))}
 $('white').onclick=()=>start(1);$('black').onclick=()=>start(-1)
 scores();start(1)
 </script></html>
